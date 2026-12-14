@@ -211,6 +211,8 @@ components:
       description: Bad Request. The data provided by the client did not match expectations.
     unauthorized: # HTTP 401
       description: Unauthorized. You may have provided no or wrong credentials.
+    forbidden: # HTTP 403
+      description: Forbidden. You do not have permission to perform this action, or the specified resource does not exist.
     notFound: # HTTP 404
       description: Not found. The resource has not been found.
     requestEntityTooLarge: # HTTP 413
@@ -238,6 +240,8 @@ components:
       properties:
         messages:
           type: array
+          minItems: 1
+          maxItems: 32
           items:
             $ref: '#/components/schemas/publishMessage'
           description: The messages to publish.

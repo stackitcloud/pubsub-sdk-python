@@ -117,10 +117,26 @@ class TestPublisherPublish:
             await publisher.publish([])
 
     async def test_publish_too_many_messages_raises(self, auth_provider):
-        publisher = self._make_publisher(auth_provider)
-        messages = [PublishMessage.from_plain(f"msg-{i}") for i in range(101)]
-        with pytest.raises(PubSubValidationError, match="Maximum 100"):
+        error_response = MagicMock(spec=httpx.Response)
+        error_response.status_code = 400
+        error_response.text = '{"error": "Too many messages: 33 exceeds maximum of 32"}'
+
+        mock_client = AsyncMock(spec=httpx.AsyncClient)
+        mock_client.request = AsyncMock(return_value=error_response)
+        mock_client.aclose = AsyncMock()
+
+        publisher = PubSubPublisher(
+            topic_id="test-topic",
+            base_url="https://test.pubsub.eu01.onstackit.cloud",
+            auth_provider=auth_provider,
+            http_client=mock_client,
+        )
+        messages = [PublishMessage.from_plain(f"msg-{i}") for i in range(33)]
+        with pytest.raises(PubSubValidationError, match="Too many messages"):
             await publisher.publish(messages)
+
+        assert mock_client.request.call_count == 1
+        assert publisher.messages_sent == 0
 
     async def test_publish_500_triggers_retry(self, auth_provider):
         """Test that 500 errors trigger retry behavior."""
@@ -241,6 +257,24 @@ class TestPublisherPublish:
         )
 
         with pytest.raises(PubSubAuthenticationError):
+            await publisher.publish([PublishMessage.from_plain("test")])
+
+    async def test_publish_403_extracts_json_error(self, auth_provider):
+        error_response = MagicMock(spec=httpx.Response)
+        error_response.status_code = 403
+        error_response.text = '{"error": "Forbidden"}'
+
+        publisher = self._make_publisher(auth_provider, error_response)
+        with pytest.raises(PubSubAuthenticationError, match=r"^Forbidden$"):
+            await publisher.publish([PublishMessage.from_plain("test")])
+
+    async def test_publish_400_non_matching_json_falls_back_to_raw_text(self, auth_provider):
+        error_response = MagicMock(spec=httpx.Response)
+        error_response.status_code = 400
+        error_response.text = '{"detail": "unexpected shape"}'
+
+        publisher = self._make_publisher(auth_provider, error_response)
+        with pytest.raises(PubSubValidationError, match=r'\{"detail": "unexpected shape"\}'):
             await publisher.publish([PublishMessage.from_plain("test")])
 
 

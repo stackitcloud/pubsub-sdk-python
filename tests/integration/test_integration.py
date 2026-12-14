@@ -45,6 +45,20 @@ async def test_publish_empty_raises(publisher):
 
 
 @pytest.mark.integration
+async def test_publish_too_many_messages_raises(publisher):
+    """Test that publishing more than 32 messages raises PubSubValidationError."""
+    from pubsub_sdk_python.errors import PubSubValidationError
+
+    sent_before = publisher.messages_sent
+    messages = [PublishMessage.from_plain(f"too-many-{i}") for i in range(33)]
+
+    with pytest.raises(PubSubValidationError, match="Too many messages"):
+        await publisher.publish(messages)
+
+    assert publisher.messages_sent == sent_before
+
+
+@pytest.mark.integration
 async def test_purge_topic_with_confirm(publisher):
     """Test purging topic with confirmation."""
     await publisher.purge_topic_with_confirm("purge")

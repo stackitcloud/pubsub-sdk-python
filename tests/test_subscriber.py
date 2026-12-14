@@ -410,3 +410,21 @@ class TestSubscriberErrorHandling:
         subscriber = _make_subscriber(auth_provider, error_response)
         with pytest.raises(PubSubNotFoundError):
             await subscriber.nack(["nack-1"])
+
+    async def test_pull_403_extracts_json_error(self, auth_provider):
+        error_response = MagicMock(spec=httpx.Response)
+        error_response.status_code = 403
+        error_response.text = '{"error": "Forbidden"}'
+
+        subscriber = _make_subscriber(auth_provider, error_response)
+        with pytest.raises(PubSubAuthenticationError, match=r"^Forbidden$"):
+            await subscriber.pull()
+
+    async def test_pull_400_extracts_json_error(self, auth_provider):
+        error_response = MagicMock(spec=httpx.Response)
+        error_response.status_code = 400
+        error_response.text = '{"error": "Invalid PubSub-Max-Messages header"}'
+
+        subscriber = _make_subscriber(auth_provider, error_response)
+        with pytest.raises(PubSubValidationError, match=r"^Invalid PubSub-Max-Messages header$"):
+            await subscriber.pull()
