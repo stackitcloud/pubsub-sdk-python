@@ -45,23 +45,6 @@ async def test_publish_empty_raises(publisher):
 
 
 @pytest.mark.integration
-async def test_publish_batch(publisher):
-    """Test publishing messages in batches."""
-    messages = [PublishMessage.from_plain(f"batch-test-message-{i}") for i in range(5)]
-
-    await publisher.publish_batch(messages, batch_size=2)
-    assert publisher.messages_sent == 5
-
-
-@pytest.mark.integration
-async def test_publish_batch_empty(publisher):
-    """Test that publishing an empty batch returns None."""
-    result = await publisher.publish_batch([], batch_size=2)
-    assert result is None
-    assert publisher.messages_sent == 0
-
-
-@pytest.mark.integration
 async def test_purge_topic_with_confirm(publisher):
     """Test purging topic with confirmation."""
     await publisher.purge_topic_with_confirm("purge")

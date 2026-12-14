@@ -122,21 +122,6 @@ class TestPublisherPublish:
         with pytest.raises(PubSubValidationError, match="Maximum 100"):
             await publisher.publish(messages)
 
-    async def test_publish_batch(self, auth_provider):
-        publisher = self._make_publisher(auth_provider)
-        messages = [PublishMessage.from_plain(f"msg-{i}") for i in range(5)]
-
-        result = await publisher.publish_batch(messages, batch_size=2)
-
-        assert result is None
-        assert publisher.messages_sent == 5
-        assert publisher.publish_calls == 3
-
-    async def test_publish_batch_empty(self, auth_provider):
-        publisher = self._make_publisher(auth_provider)
-        result = await publisher.publish_batch([])
-        assert result is None
-
     async def test_publish_500_triggers_retry(self, auth_provider):
         """Test that 500 errors trigger retry behavior."""
         error_response = MagicMock(spec=httpx.Response)
