@@ -26,11 +26,9 @@ import httpx
 
 from pubsub_sdk_python.auth import StackitAuthProvider
 from pubsub_sdk_python.errors import (
-    PubSubError,
-    PubSubNotFoundError,
     PubSubRetryError,
-    PubSubServerError,
     PubSubValidationError,
+    _raise_for_status,
 )
 from pubsub_sdk_python.models import (
     PublishMessage,
@@ -151,30 +149,14 @@ class PubSubPublisher:
                 )
 
                 # Handle response status codes
-                if response.status_code == 200 or response.status_code == 204:
+                if response.status_code in (200, 204):
                     return response
 
-                if response.status_code == 400:
-                    raise PubSubValidationError(f"Bad request: {response.text}")
-                if response.status_code == 413:
-                    raise PubSubValidationError(f"Request body too large: {response.text}")
-                if response.status_code == 404:
-                    raise PubSubNotFoundError(f"Resource not found: {response.text}")
-                if response.status_code == 401:
-                    from pubsub_sdk_python.errors import PubSubAuthenticationError
-
-                    raise PubSubAuthenticationError(f"Unauthorized: {response.text}")
-                if response.status_code == 403:
-                    from pubsub_sdk_python.errors import PubSubAuthenticationError
-
-                    raise PubSubAuthenticationError(f"Forbidden: {response.text}")
-
-                # Transient error - may retry
-                if _is_retryable_status(response.status_code):
-                    raise PubSubServerError(f"Server error {response.status_code}: {response.text}")
-
-                # Any other error status - no retry
-                raise PubSubError(f"Unexpected error {response.status_code}: {response.text}")
+                _raise_for_status(
+                    response.status_code,
+                    response.text,
+                    is_retryable=_is_retryable_status(response.status_code),
+                )
 
             except Exception as exc:
                 last_exception = exc
@@ -226,11 +208,7 @@ class PubSubPublisher:
         if not messages:
             raise PubSubValidationError("Cannot publish an empty list of messages")
 
-        if len(messages) > 100:
-            raise PubSubValidationError("Maximum 100 messages per publish request")
-
         self._publish_calls += 1
-        self._messages_sent += len(messages)
 
         request_body = {"messages": [{"data": msg.data} for msg in messages]}
 
@@ -239,6 +217,7 @@ class PubSubPublisher:
             "v1alpha/publish",
             json_data=request_body,
         )
+        self._messages_sent += len(messages)
 
     async def purge_topic(self) -> None:
         """Purge all messages from the topic.

@@ -56,7 +56,6 @@ import os
 
 from pubsub_sdk_python import (
     AuthConfig,
-    PublishMessage,
     PubSubAuthenticationError,
     PubSubError,
     PubSubNotFoundError,
@@ -100,11 +99,6 @@ async def demonstrate_local_validation_errors() -> None:
         await publisher.publish([])
     except PubSubValidationError as exc:
         print(f"  caught expected error for an empty publish batch: {exc}")
-
-    try:
-        await publisher.publish([PublishMessage.from_plain("x")] * 101)
-    except PubSubValidationError as exc:
-        print(f"  caught expected error for an oversized publish batch: {exc}")
 
     try:
         await subscriber.pull(max_messages=0)
