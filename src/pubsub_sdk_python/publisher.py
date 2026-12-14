@@ -240,26 +240,6 @@ class PubSubPublisher:
             json_data=request_body,
         )
 
-    async def publish_batch(
-        self,
-        messages: list[PublishMessage],
-        batch_size: int = 100,
-    ) -> None:
-        """Publish messages in batches.
-
-        Splits the message list into batches and publishes each one sequentially.
-
-        Args:
-            messages: All messages to publish.
-            batch_size: Maximum messages per batch.
-        """
-        if not messages:
-            return
-
-        for i in range(0, len(messages), batch_size):
-            batch = messages[i : i + batch_size]
-            await self.publish(batch)
-
     async def purge_topic(self) -> None:
         """Purge all messages from the topic.
 
