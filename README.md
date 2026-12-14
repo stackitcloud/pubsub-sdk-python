@@ -78,7 +78,7 @@ All exceptions subclass `PubSubError`:
 
 | Exception                   | Raised when                                                                                                                                                   |
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `PubSubValidationError`     | Bad request (HTTP 400/413), or local validation (empty message list, >100 messages, `max_messages`/`long_pull_duration_ms` out of range, empty ack/nack list) |
+| `PubSubValidationError`     | Bad request (HTTP 400/413), or local validation (empty message list, `max_messages`/`long_pull_duration_ms` out of range, empty ack/nack list) |
 | `PubSubNotFoundError`       | HTTP 404                                                                                                                                                      |
 | `PubSubAuthenticationError` | HTTP 401/403, or token acquisition failure                                                                                                                    |
 | `PubSubServerError`         | HTTP 5xx (transient - triggers a retry, see below)                                                                                                            |
