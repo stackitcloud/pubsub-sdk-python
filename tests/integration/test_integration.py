@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -180,8 +181,14 @@ async def test_purge_removes_messages(subscriber, publisher):
     assert publisher.purge_calls == purge_calls_before + 1
     assert publisher.messages_purged == -1
 
-    pulled_messages = await subscriber.pull(max_messages=32)
-    remaining = {msg.text for msg in pulled_messages if msg.text in purged_texts}
+    # Purge is asynchronous (202 Accepted), so poll briefly until cleared.
+    remaining: set[str] = set()
+    for _ in range(10):
+        pulled_messages = await subscriber.pull(max_messages=32)
+        remaining = {msg.text for msg in pulled_messages if msg.text in purged_texts}
+        if not remaining:
+            break
+        await asyncio.sleep(0.5)
     assert remaining == set()
 
 

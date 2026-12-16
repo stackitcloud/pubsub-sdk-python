@@ -151,7 +151,7 @@ class PubSubPublisher:
                 )
 
                 # Handle response status codes
-                if response.status_code == 200 or response.status_code == 204:
+                if response.status_code in (200, 202, 204):
                     return response
 
                 if response.status_code == 400:
@@ -241,10 +241,11 @@ class PubSubPublisher:
         )
 
     async def purge_topic(self) -> None:
-        """Purge all messages from the topic.
+        """Schedule an asynchronous purge of all messages from the topic.
 
         This operation permanently deletes all messages in the topic and
-        cannot be undone.
+        cannot be undone. Because purging runs asynchronously on the server,
+        pre-purge messages may remain briefly visible until the purge finishes.
 
         Raises:
             PubSubRetryError: If all retries are exhausted.
