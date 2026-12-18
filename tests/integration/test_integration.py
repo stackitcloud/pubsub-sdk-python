@@ -171,10 +171,9 @@ async def test_message_content_round_trip(subscriber, publisher):
 @pytest.mark.integration
 async def test_purge_removes_messages(subscriber, publisher):
     """Test that purging the topic actually removes previously published messages."""
-    marker = str(uuid.uuid4())[:8]
-    purged_texts = {f"purge-test-{marker}-{i}" for i in range(2)}
-    messages = [PublishMessage.from_plain(text) for text in purged_texts]
-    await publisher.publish(messages)
+    await publisher.publish(
+        [PublishMessage.from_plain("purge-test-1"), PublishMessage.from_plain("purge-test-2")]
+    )
 
     purge_calls_before = publisher.purge_calls
     await publisher.purge_topic()
