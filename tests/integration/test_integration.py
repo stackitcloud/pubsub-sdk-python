@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -170,19 +171,25 @@ async def test_message_content_round_trip(subscriber, publisher):
 @pytest.mark.integration
 async def test_purge_removes_messages(subscriber, publisher):
     """Test that purging the topic actually removes previously published messages."""
-    marker = str(uuid.uuid4())[:8]
-    purged_texts = {f"purge-test-{marker}-{i}" for i in range(2)}
-    messages = [PublishMessage.from_plain(text) for text in purged_texts]
-    await publisher.publish(messages)
+    await publisher.publish(
+        [PublishMessage.from_plain("purge-test-1"), PublishMessage.from_plain("purge-test-2")]
+    )
 
     purge_calls_before = publisher.purge_calls
     await publisher.purge_topic()
     assert publisher.purge_calls == purge_calls_before + 1
     assert publisher.messages_purged == -1
 
+    # Purge is asynchronous (202 Accepted), so poll briefly until cleared.
+    # Pulled messages are nacked so the next pull sees them again instead of after the ack deadline.
     pulled_messages = await subscriber.pull(max_messages=32)
-    remaining = {msg.text for msg in pulled_messages if msg.text in purged_texts}
-    assert remaining == set()
+    for _ in range(10):
+        if not pulled_messages:
+            break
+        await subscriber.nack_messages(pulled_messages)
+        await asyncio.sleep(0.5)
+        pulled_messages = await subscriber.pull(max_messages=32)
+    assert pulled_messages == []
 
 
 @pytest.mark.integration

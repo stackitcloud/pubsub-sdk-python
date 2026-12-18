@@ -251,7 +251,7 @@ class TestPublisherPurge:
     def _make_publisher(self, auth_provider, response=None):
         if response is None:
             response = MagicMock(spec=httpx.Response)
-            response.status_code = 204
+            response.status_code = 202
             response.text = ""
 
         mock_client = AsyncMock(spec=httpx.AsyncClient)
@@ -267,6 +267,17 @@ class TestPublisherPurge:
 
     async def test_purge_topic_success(self, auth_provider):
         publisher = self._make_publisher(auth_provider)
+        await publisher.purge_topic()
+
+        assert publisher.purge_calls == 1
+        assert publisher.messages_purged == -1
+
+    async def test_purge_topic_accepts_204_for_backwards_compat(self, auth_provider):
+        legacy_response = MagicMock(spec=httpx.Response)
+        legacy_response.status_code = 204
+        legacy_response.text = ""
+
+        publisher = self._make_publisher(auth_provider, legacy_response)
         await publisher.purge_topic()
 
         assert publisher.purge_calls == 1
