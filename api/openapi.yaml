@@ -48,41 +48,42 @@ paths:
           $ref: '#/components/responses/badRequest'
         '401':
           $ref: '#/components/responses/unauthorized'
-        '404':
-          $ref: '#/components/responses/notFound'
+        '403':
+          $ref: '#/components/responses/forbidden'
         '413':
           $ref: '#/components/responses/requestEntityTooLarge'
+        '429':
+          $ref: '#/components/responses/tooManyRequests'
         '500':
           $ref: '#/components/responses/internalServerError'
-        '502':
-          $ref: '#/components/responses/badGateway'
         '503':
           $ref: '#/components/responses/serviceUnavailable'
-        '504':
-          $ref: '#/components/responses/gatewayTimeout'
   /v1alpha/purge:
     post:
       operationId: purge-topic
-      description: Asynchronously purge all messages within a topic without deleting the topic itself.
+      description: |-
+        Purge all messages within a topic without deleting the topic itself.
+        The purge may still be running after the `202` response.
+        On large topics this can take several minutes.
+
+        > **Warning:** While the purge runs, requests to all topics of the project can stall or fail with `503`.
       tags:
         - topics
       responses:
         '202':
-          description: Purge request accepted and scheduled for asynchronous processing.
+          description: Purge started.
         '400':
           $ref: '#/components/responses/badRequest'
         '401':
           $ref: '#/components/responses/unauthorized'
-        '404':
-          $ref: '#/components/responses/notFound'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '429':
+          $ref: '#/components/responses/tooManyRequests'
         '500':
           $ref: '#/components/responses/internalServerError'
-        '502':
-          $ref: '#/components/responses/badGateway'
         '503':
           $ref: '#/components/responses/serviceUnavailable'
-        '504':
-          $ref: '#/components/responses/gatewayTimeout'
 
   /v1alpha/subscriptions/{subscriptionId}/pull:
     parameters:
@@ -95,7 +96,7 @@ paths:
       parameters:
         - name: PubSub-Max-Messages
           in: header
-          description: The maximum number of messages to pull.
+          description: The maximum number of messages to pull. Fewer messages may be returned if the per-pull byte limit (8 MiB) is reached before the requested count.
           required: false
           schema:
             type: integer
@@ -124,16 +125,14 @@ paths:
           $ref: '#/components/responses/badRequest'
         '401':
           $ref: '#/components/responses/unauthorized'
-        '404':
-          $ref: '#/components/responses/notFound'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '429':
+          $ref: '#/components/responses/tooManyRequests'
         '500':
           $ref: '#/components/responses/internalServerError'
-        '502':
-          $ref: '#/components/responses/badGateway'
         '503':
           $ref: '#/components/responses/serviceUnavailable'
-        '504':
-          $ref: '#/components/responses/gatewayTimeout'
   /v1alpha/subscriptions/{subscriptionId}/ack:
     parameters:
       - $ref: '#/components/parameters/subscriptionId'
@@ -155,16 +154,16 @@ paths:
           $ref: '#/components/responses/badRequest'
         '401':
           $ref: '#/components/responses/unauthorized'
-        '404':
-          $ref: '#/components/responses/notFound'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '413':
+          $ref: '#/components/responses/requestEntityTooLarge'
+        '429':
+          $ref: '#/components/responses/tooManyRequests'
         '500':
           $ref: '#/components/responses/internalServerError'
-        '502':
-          $ref: '#/components/responses/badGateway'
         '503':
           $ref: '#/components/responses/serviceUnavailable'
-        '504':
-          $ref: '#/components/responses/gatewayTimeout'
   /v1alpha/subscriptions/{subscriptionId}/nack:
     parameters:
       - $ref: '#/components/parameters/subscriptionId'
@@ -186,16 +185,16 @@ paths:
           $ref: '#/components/responses/badRequest'
         '401':
           $ref: '#/components/responses/unauthorized'
-        '404':
-          $ref: '#/components/responses/notFound'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '413':
+          $ref: '#/components/responses/requestEntityTooLarge'
+        '429':
+          $ref: '#/components/responses/tooManyRequests'
         '500':
           $ref: '#/components/responses/internalServerError'
-        '502':
-          $ref: '#/components/responses/badGateway'
         '503':
           $ref: '#/components/responses/serviceUnavailable'
-        '504':
-          $ref: '#/components/responses/gatewayTimeout'
 components:
   parameters:
     subscriptionId:
@@ -211,18 +210,16 @@ components:
       description: Bad Request. The data provided by the client did not match expectations.
     unauthorized: # HTTP 401
       description: Unauthorized. You may have provided no or wrong credentials.
-    notFound: # HTTP 404
-      description: Not found. The resource has not been found.
+    forbidden: # HTTP 403
+      description: Forbidden. You do not have permission to perform this action, or the specified resource does not exist.
     requestEntityTooLarge: # HTTP 413
       description: Request Entity Too Large. The payload size exceeds the maximum allowed limit.
+    tooManyRequests: # HTTP 429
+      description: Too Many Requests. The rate limit has been exceeded.
     internalServerError: # HTTP 500
       description: Internal server error. The application experienced some unexpected situation.
-    badGateway: # HTTP 502
-      description: Bad Gateway. The server encountered an error while communicating with a backend service.
     serviceUnavailable: # HTTP 503
       description: Service Unavailable. The service is temporarily unable to handle the request.
-    gatewayTimeout: # HTTP 504
-      description: Gateway Timeout. The request to a backend service timed out.
   schemas:
     publishMessage:
       required:
@@ -238,6 +235,8 @@ components:
       properties:
         messages:
           type: array
+          minItems: 1
+          maxItems: 32
           items:
             $ref: '#/components/schemas/publishMessage'
           description: The messages to publish.
