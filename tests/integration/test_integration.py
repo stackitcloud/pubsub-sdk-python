@@ -183,15 +183,15 @@ async def test_purge_removes_messages(subscriber, publisher):
 
     # Purge is asynchronous (202 Accepted), so poll briefly until cleared.
     # Pulled messages are nacked so the next pull sees them again instead of after the ack deadline.
-    remaining: set[str] = set()
+    remaining: list[str] = []
     for _ in range(10):
         pulled_messages = await subscriber.pull(max_messages=32)
         await subscriber.nack_messages(pulled_messages)
-        remaining = {msg.text for msg in pulled_messages if msg.text in purged_texts}
+        remaining = [msg.text for msg in pulled_messages]
         if not remaining:
             break
         await asyncio.sleep(0.5)
-    assert remaining == set()
+    assert remaining == []
 
 
 @pytest.mark.integration
