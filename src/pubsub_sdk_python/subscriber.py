@@ -28,11 +28,9 @@ import httpx
 
 from pubsub_sdk_python.auth import StackitAuthProvider
 from pubsub_sdk_python.errors import (
-    PubSubError,
-    PubSubNotFoundError,
     PubSubRetryError,
-    PubSubServerError,
     PubSubValidationError,
+    _raise_for_status,
 )
 from pubsub_sdk_python.models import (
     Message,
@@ -177,28 +175,14 @@ class PubSubSubscriber:
                     timeout=30.0,
                 )
 
-                if response.status_code == 200 or response.status_code == 204:
+                if response.status_code in (200, 204):
                     return response
 
-                if response.status_code == 400:
-                    raise PubSubValidationError(f"Bad request: {response.text}")
-                if response.status_code == 413:
-                    raise PubSubValidationError(f"Request body too large: {response.text}")
-                if response.status_code == 404:
-                    raise PubSubNotFoundError(f"Resource not found: {response.text}")
-                if response.status_code == 401:
-                    from pubsub_sdk_python.errors import PubSubAuthenticationError
-
-                    raise PubSubAuthenticationError(f"Unauthorized: {response.text}")
-                if response.status_code == 403:
-                    from pubsub_sdk_python.errors import PubSubAuthenticationError
-
-                    raise PubSubAuthenticationError(f"Forbidden: {response.text}")
-
-                if _is_retryable_status(response.status_code):
-                    raise PubSubServerError(f"Server error {response.status_code}: {response.text}")
-
-                raise PubSubError(f"Unexpected error {response.status_code}: {response.text}")
+                _raise_for_status(
+                    response.status_code,
+                    response.text,
+                    is_retryable=_is_retryable_status(response.status_code),
+                )
 
             except Exception as exc:
                 last_exception = exc
